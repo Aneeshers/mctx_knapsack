@@ -524,7 +524,7 @@
                 <a href="https://github.com/Aneeshers/policy_search_distillation" class="btn btn-primary" target="_blank">
                     GitHub
                 </a>
-                <a href="https://github.com/Aneeshers/policy_search_distillation/blob/main/train_expert_iteration_binpack.py" class="btn" target="_blank">
+                <a href="https://github.com/Aneeshers/policy_search_distillation/blob/main/train_policy_iteration_binpack.py" class="btn" target="_blank">
                     Training Code
                 </a>
                 <a href="https://github.com/Aneeshers/policy_search_distillation/blob/main/train_ppo_binpack.py" class="btn" target="_blank">
@@ -583,9 +583,8 @@
 
         <p>
             In its 3D form, bin packing is equivalent to the <a href="https://en.wikipedia.org/wiki/Knapsack_problem" target="_blank">3D Knapsack Problem</a>—one of Karp's 21 NP-complete problems. (For a thorough treatment of computational complexity
-            and bin packing specifically, Garey and Johnson's <a href="https://perso.limos.fr/~palafour/PAPERS/PDF/Garey-Johnson79.pdf" target="_blank"><em>Computers and Intractability</em></a> remains the canonical reference.) The difficulty isn't just
-            fitting boxes into the container; it's navigating the astronomical number of possible placements. With <em>n</em> items and <em>m</em> potential positions, the search space grows roughly as O(m<sup>n</sup>). Even for modest problem sizes,
-            brute-force search is hopeless.
+            and bin packing specifically, Garey and Johnson's <a href="https://perso.limos.fr/~palafour/PAPERS/PDF/Garey-Johnson79.pdf" target="_blank"><em>Computers and Intractability</em></a> remains the canonical reference.) The difficulty is navigating
+            the astronomical number of possible placements. With <em>n</em> items and <em>m</em> potential positions, the search space grows roughly as O(m<sup>n</sup>). Even for modest problem sizes, brute-force search is hopeless.
         </p>
 
         <p>
@@ -614,14 +613,14 @@
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                                                                             │
 │   ┌─────────┐      improved       ┌─────────┐      distill      ┌───────┐   │
-│   │ Gumbel  │ ───────────────────►│ Policy  │ ─────────────────►│  NN   │   │
+│   │ Gumbel  │ ──────────────────> │ Policy  │ ─────────────────>│  NN   │   │
 │   │ MuZero  │      targets        │ Targets │      into         │Policy │   │
 │   └─────────┘                     └─────────┘                   └───────┘   │
 │        ▲                                                            │       │
 │        │                          next iteration                    │       │
 │        └────────────────────────────────────────────────────────────┘       │
 │                                                                             │
-│   The network improves → search becomes stronger → better targets → ...     │
+│   The network improves -> search becomes stronger -> better targets -> ...     │
 │                                                                             │
 └─────────────────────────────────────────────────────────────────────────────┘
         </pre>
@@ -652,7 +651,7 @@
         </div>
 
         <p>
-            None of these differences make the approach invalid—they just mean the ExIt framing is slightly imprecise. "Policy Iteration via Search Distillation" captures the mechanics more accurately: search is the improvement operator, supervised learning is how
+            None of these differences make the approach invalid. They just mean the ExIt framing is slightly imprecise. "Policy Iteration via Search Distillation" captures the mechanics more accurately: search is the improvement operator, supervised learning is how
             we internalize the improvement.
         </p>
 
@@ -693,7 +692,7 @@
         </ul>
 
         <p>
-            But the policy gradient is purely imitation of search. This is why the learning curves are so stable compared to PPO—we're doing supervised learning with high-quality targets, not high-variance policy gradients.
+            But the policy gradient is purely imitation of search. In theory, this should allow the learning curves to be more stable compared to PPO, since we're doing supervised learning with high-quality targets, not high-variance policy gradients.
         </p>
 
         <h3>The Algorithm, Precisely</h3>
@@ -714,91 +713,91 @@
                 <div class="line"><span class="line-num">7:</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Record (state, action_weights, reward)</div>
                 <div class="line"><span class="line-num">8:</span> &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;Sample action from action_weights, step environment</div>
                 <div class="line"><span class="line-num">9:</span> &nbsp;&nbsp;// Compute targets</div>
-                <div class="line"><span class="line-num">10:</span> &nbsp;&nbsp;policy_targets ← action_weights from search</div>
-                <div class="line"><span class="line-num">11:</span> &nbsp;&nbsp;value_targets ← Monte Carlo returns from rewards</div>
-                <div class="line"><span class="line-num">12:</span> &nbsp;&nbsp;// Update network (supervised learning)</div>
-                <div class="line"><span class="line-num">13:</span> &nbsp;&nbsp;θ ← θ - α∇<sub>θ</sub>[CrossEntropy(π<sub>θ</sub>, policy_targets) + MSE(V<sub>θ</sub>, value_targets)]</div>
-            </div>
-        </div>
+                <div class="line"><span class="line-num">10:</span> &nbsp;&nbsp;policy_targets
+                    <- action_weights from search</div>
+                        <div class="line"><span class="line-num">11:</span> &nbsp;&nbsp;value_targets
+                            <- Monte Carlo returns from rewards</div>
+                                <div class="line"><span class="line-num">12:</span> &nbsp;&nbsp;// Update network (supervised learning)</div>
+                                <div class="line"><span class="line-num">13:</span> &nbsp;&nbsp;θ
+                                    <- θ - α∇<sub>θ</sub>[CrossEntropy(π<sub>θ</sub>, policy_targets) + MSE(V<sub>θ</sub>, value_targets)]</div>
+                        </div>
+                </div>
 
-        <p>
-            The key insight: <strong>search is the policy improvement operator</strong>. Given any policy π, running Gumbel MuZero search produces a better policy π' (under mild conditions). Training the network to match π' internalizes that improvement.
-            Repeat.
-        </p>
+                <p>
+                    The key idea is that <strong>search is the policy improvement operator</strong>. Given any policy π, running Gumbel MuZero search produces a better policy π' (under mild conditions). Training the network to match π' internalizes that
+                    improvement. Repeat.
+                </p>
 
-        <h3>Comparison to PPO</h3>
+                <h3>Comparison to PPO</h3>
 
-        <p>
-            It's worth understanding exactly why this approach outperforms PPO on planning tasks. PPO is an on-policy policy gradient method that maximizes a clipped surrogate objective:
-        </p>
+                <p>
+                    PPO is an on-policy policy gradient method that maximizes a clipped surrogate objective:
+                </p>
 
-        <div class="math-block">
-            \[ L^{\text{CLIP}}(\theta)=\mathbb{E}_t\left[\min\left(r_t(\theta)\,\hat{A}_t,\; \text{clip}(r_t(\theta),1-\epsilon,1+\epsilon)\,\hat{A}_t\right)\right] \]
-        </div>
+                <div class="math-block">
+                    \[ L^{\text{CLIP}}(\theta)=\mathbb{E}_t\left[\min\left(r_t(\theta)\,\hat{A}_t,\; \text{clip}(r_t(\theta),1-\epsilon,1+\epsilon)\,\hat{A}_t\right)\right] \]
+                </div>
 
-        <p>
-            where \(r_t(\theta) = \pi_\theta(a_t|s_t) / \pi_{\theta_{\text{old}}}(a_t|s_t)\) is the probability ratio. PPO works well when you can collect lots of trajectories and the environment is too complex for planning. But PPO's gradient signal is based on
-            <em>sampled actions</em> and <em>sampled returns</em>, so variance control (GAE, baselines, clipping) becomes essential.
-        </p>
+                <p>
+                    where \(r_t(\theta) = \pi_\theta(a_t|s_t) / \pi_{\theta_{\text{old}}}(a_t|s_t)\) is the probability ratio. PPO works well when you can collect lots of trajectories and the environment is too complex for planning. But PPO's gradient signal is based on
+                    <em>sampled actions</em> and <em>sampled returns</em>, so variance control (GAE, baselines, clipping) becomes essential.
+                </p>
 
-        <p>
-            Search distillation sidesteps this variance problem entirely. Instead of learning from a single sampled action and its noisy return, we learn from the full search distribution—a much richer signal. And because we have exact environment dynamics, search
-            can do genuine lookahead planning, discovering good action sequences that pure policy gradients might take much longer to find.
-        </p>
+                <p>
+                    Search distillation sidesteps this variance problem entirely. Instead of learning from a single sampled action and its noisy return, we learn from the full search distribution, a much richer signal. And because we have exact environment dynamics, search
+                    can do genuine lookahead planning, discovering good action sequences that pure policy gradients might take much longer to find.
+                </p>
 
-        <table>
-            <tr>
-                <th>Aspect</th>
-                <th>PPO</th>
-                <th>Search Distillation</th>
-            </tr>
-            <tr>
-                <td>Policy learning signal</td>
-                <td>Sampled action + advantage</td>
-                <td>Full distribution from search</td>
-            </tr>
-            <tr>
-                <td>Reward's role in policy</td>
-                <td>Direct (policy gradient)</td>
-                <td>Indirect (shapes search preferences)</td>
-            </tr>
-            <tr>
-                <td>Variance</td>
-                <td>High (needs GAE, clipping)</td>
-                <td>Low (supervised learning)</td>
-            </tr>
-            <tr>
-                <td>Lookahead</td>
-                <td>None (reactive)</td>
-                <td>Multiple simulations per decision</td>
-            </tr>
-            <tr>
-                <td>Requires dynamics</td>
-                <td>No</td>
-                <td>Yes (for search)</td>
-            </tr>
-        </table>
+                <table>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>PPO</th>
+                        <th>Search Distillation</th>
+                    </tr>
+                    <tr>
+                        <td>Policy learning signal</td>
+                        <td>Sampled action + advantage</td>
+                        <td>Full distribution from search</td>
+                    </tr>
+                    <tr>
+                        <td>Reward's role in policy</td>
+                        <td>Direct (policy gradient)</td>
+                        <td>Indirect (shapes search preferences)</td>
+                    </tr>
+                    <tr>
+                        <td>Variance</td>
+                        <td>High (needs GAE, clipping)</td>
+                        <td>Low (supervised learning)</td>
+                    </tr>
+                    <tr>
+                        <td>Lookahead</td>
+                        <td>None (reactive)</td>
+                        <td>Multiple simulations per decision</td>
+                    </tr>
+                    <tr>
+                        <td>Requires dynamics</td>
+                        <td>No</td>
+                        <td>Yes (for search)</td>
+                    </tr>
+                </table>
 
-        <p>
-            The practical difference is stark on planning-heavy domains: search distillation achieves 96% volume utilization on 3D bin packing, while PPO plateaus around 90%. That 6 percentage point gap represents a meaningful improvement in packing efficiency.
-        </p>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: MCTS with mctx -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: MCTS with mctx -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="mcts">Monte Carlo Tree Search with mctx</h2>
+                <h2 id="mcts">Monte Carlo Tree Search with mctx</h2>
 
-        <p>
-            We use <a href="https://github.com/google-deepmind/mctx" target="_blank">mctx</a>, DeepMind's JAX-native MCTS library. The library is worth studying because it implements batched MCTS that compiles entirely under XLA—the entire search runs
-            as a single compiled program, not Python loops calling into JAX. This is what makes it fast enough to compete with model-free methods on wall-clock time.
-        </p>
+                <p>
+                    We use <a href="https://github.com/google-deepmind/mctx" target="_blank">mctx</a>, DeepMind's JAX-native MCTS library. The library is worth studying because it implements batched MCTS that compiles entirely under XLA—the entire search
+                    runs as a single compiled program, not Python loops calling into JAX. This is what makes it fast enough to compete with model-free methods on wall-clock time.
+                </p>
 
-        <p>
-            The mctx library requires you to provide a "recurrent function" that simulates environment transitions. For problems with known dynamics, this is trivial—we just call the environment's step function:
-        </p>
+                <p>
+                    The mctx library requires you to provide a "recurrent function" that simulates environment transitions. For problems with known dynamics, this is trivial—we just call the environment's step function:
+                </p>
 
-        <pre><code><span class="keyword">import</span> mctx
+                <pre><code><span class="keyword">import</span> mctx
 
 <span class="keyword">def</span> <span class="function">recurrent_fn</span>(model, rng_key, action, state):
     <span class="string">"""Environment model for MCTS simulation."""</span>
@@ -825,11 +824,11 @@
         value=value,
     ), next_state</code></pre>
 
-        <p>
-            With this function defined, running MCTS is straightforward. We use <code class="inline-code">gumbel_muzero_policy</code>, which provides a more principled approach to exploration than vanilla MCTS (more on this shortly):
-        </p>
+                <p>
+                    With this function defined, running MCTS is straightforward. We use <code class="inline-code">gumbel_muzero_policy</code>, which provides a more principled approach to exploration than vanilla MCTS (more on this shortly):
+                </p>
 
-        <pre><code><span class="comment"># Run MCTS from the current state</span>
+                <pre><code><span class="comment"># Run MCTS from the current state</span>
 policy_output = mctx.gumbel_muzero_policy(
     params=model,
     rng_key=key,
@@ -846,18 +845,18 @@ policy_output = mctx.gumbel_muzero_policy(
 <span class="comment"># Extract the improved policy (this is our training target)</span>
 mcts_policy = policy_output.action_weights  <span class="comment"># Shape: (batch, num_actions)</span></code></pre>
 
-        <p>
-            The <code class="inline-code">action_weights</code> output is the probability distribution over actions that we use as our training target. This is computed from the search tree—in Gumbel MuZero specifically, it's a softmax over the prior
-            logits plus the completed Q-values, which provides a principled policy improvement guarantee.
-        </p>
+                <p>
+                    The <code class="inline-code">action_weights</code> output is the probability distribution over actions that we use as our training target. This is computed from the search tree—in Gumbel MuZero specifically, it's a softmax over the
+                    prior logits plus the completed Q-values, which provides a principled policy improvement guarantee.
+                </p>
 
-        <h3>Under the Hood: How mctx Implements Batched Search</h3>
+                <h3>Under the Hood: How mctx Implements Batched Search</h3>
 
-        <p>
-            Understanding how mctx works is instructive if you've ever tried to write MCTS and gotten stuck with Python control flow. The core insight is that the entire search loop is implemented using <code class="inline-code">jax.lax.fori_loop</code>            and <code class="inline-code">jax.lax.while_loop</code>, which compile to XLA control flow rather than Python loops. Here's the main search loop:
-        </p>
+                <p>
+                    Understanding how mctx works is instructive if you've ever tried to write MCTS and gotten stuck with Python control flow. The core insight is that the entire search loop is implemented using <code class="inline-code">jax.lax.fori_loop</code>                    and <code class="inline-code">jax.lax.while_loop</code>, which compile to XLA control flow rather than Python loops. Here's the main search loop:
+                </p>
 
-        <pre><code><span class="comment"># From mctx/_src/search.py</span>
+                <pre><code><span class="comment"># From mctx/_src/search.py</span>
 <span class="keyword">def</span> <span class="function">body_fun</span>(sim, loop_state):
     rng_key, tree = loop_state
     rng_key, simulate_key, expand_key = jax.random.split(rng_key, <span class="number">3</span>)
@@ -879,50 +878,50 @@ mcts_policy = policy_output.action_weights  <span class="comment"># Shape: (batc
     tree = backward(tree, next_node_index)
     <span class="keyword">return</span> rng_key, tree</code></pre>
 
-        <p>
-            The simulation phase uses a while loop to walk down the existing tree until it finds an unvisited edge. At expansion, mctx calls your recurrent function to get the value and prior for the new node. The backup phase then propagates the leaf value up to
-            the root using an incremental mean update:
-        </p>
+                <p>
+                    The simulation phase uses a while loop to walk down the existing tree until it finds an unvisited edge. At expansion, mctx calls your recurrent function to get the value and prior for the new node. The backup phase then propagates the leaf value up to
+                    the root using an incremental mean update:
+                </p>
 
-        <div class="math-block">
-            \[ Q_{\text{parent}} \leftarrow \frac{N_{\text{parent}} \cdot Q_{\text{parent}} + G}{N_{\text{parent}} + 1} \quad\text{where}\quad G = r + \gamma \cdot V_{\text{leaf}} \]
-        </div>
+                <div class="math-block">
+                    \[ Q_{\text{parent}} \leftarrow \frac{N_{\text{parent}} \cdot Q_{\text{parent}} + G}{N_{\text{parent}} + 1} \quad\text{where}\quad G = r + \gamma \cdot V_{\text{leaf}} \]
+                </div>
 
-        <p>
-            Because all of this is expressed as JAX control flow, the entire search compiles to a single XLA program. Combined with <code class="inline-code">vmap</code> over the batch dimension, this makes it feasible to run dozens of simulations per
-            decision at scale.
-        </p>
+                <p>
+                    Because all of this is expressed as JAX control flow, the entire search compiles to a single XLA program. Combined with <code class="inline-code">vmap</code> over the batch dimension, this makes it feasible to run dozens of simulations
+                    per decision at scale.
+                </p>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: Gumbel Exploration -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: Gumbel Exploration -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="gumbel">Gumbel Exploration</h2>
+                <h2 id="gumbel">Gumbel Exploration</h2>
 
-        <p>
-            We use Gumbel MuZero rather than vanilla MCTS for a specific reason: when you have many actions and only a small simulation budget, traditional AlphaZero-style exploration can fail to visit enough actions to guarantee improvement. Gumbel MuZero, introduced
-            in <a href="https://openreview.net/forum?id=bERaNdoegnO" target="_blank">"Policy Improvement by Planning with Gumbel"</a> (ICLR 2022), fixes this by sampling actions without replacement in a principled way.
-        </p>
+                <p>
+                    We use Gumbel MuZero rather than vanilla MCTS for a specific reason: when you have many actions and only a small simulation budget, traditional AlphaZero-style exploration can fail to visit enough actions to guarantee improvement. Gumbel MuZero, introduced
+                    in <a href="https://openreview.net/forum?id=bERaNdoegnO" target="_blank">"Policy Improvement by Planning with Gumbel"</a> (ICLR 2022), fixes this by sampling actions without replacement in a principled way.
+                </p>
 
-        <p>
-            The foundation is the Gumbel-Max trick for sampling from a categorical distribution. If your policy network outputs logits \(\ell(a)\), you can sample from \(\pi(a) = \text{softmax}(\ell)\) by adding Gumbel noise and taking an argmax:
-        </p>
+                <p>
+                    The foundation is the Gumbel-Max trick for sampling from a categorical distribution. If your policy network outputs logits \(\ell(a)\), you can sample from \(\pi(a) = \text{softmax}(\ell)\) by adding Gumbel noise and taking an argmax:
+                </p>
 
-        <div class="math-block">
-            \[ g(a) \sim \text{Gumbel}(0,1), \qquad A = \arg\max_a \left[g(a) + \ell(a)\right] \]
-        </div>
+                <div class="math-block">
+                    \[ g(a) \sim \text{Gumbel}(0,1), \qquad A = \arg\max_a \left[g(a) + \ell(a)\right] \]
+                </div>
 
-        <p>
-            The paper extends this to the <strong>Gumbel-Top-k</strong> trick, which samples k actions without replacement. At the root node, Gumbel MuZero uses this to select a subset of candidate actions, then allocates the simulation budget across
-            those actions using <strong>Sequential Halving</strong>—a bandit algorithm optimized for simple regret rather than cumulative regret. This is the right objective when you only care about finding the best action, not about the path you took
-            to find it.
-        </p>
+                <p>
+                    The paper extends this to the <strong>Gumbel-Top-k</strong> trick, which samples k actions without replacement. At the root node, Gumbel MuZero uses this to select a subset of candidate actions, then allocates the simulation budget
+                    across those actions using <strong>Sequential Halving</strong>—a bandit algorithm optimized for simple regret rather than cumulative regret. This is the right objective when you only care about finding the best action, not about the
+                    path you took to find it.
+                </p>
 
-        <p>
-            You can see the mechanics directly in the mctx code:
-        </p>
+                <p>
+                    You can see the mechanics directly in the mctx code:
+                </p>
 
-        <pre><code><span class="comment"># From mctx/_src/policies.py (gumbel_muzero_policy)</span>
+                <pre><code><span class="comment"># From mctx/_src/policies.py (gumbel_muzero_policy)</span>
 
 <span class="comment"># 1) Mask invalid actions at the root</span>
 root = root.replace(
@@ -956,88 +955,87 @@ search_tree = search.search(
     extra_data=action_selection.GumbelMuZeroExtraData(root_gumbel=gumbel),
 )</code></pre>
 
-        <p>
-            One important detail that might surprise you: in Gumbel MuZero, the returned <code class="inline-code">action_weights</code> are <em>not</em> computed from visit counts like in AlphaZero. Instead, they're <code class="inline-code">softmax(prior_logits + completed_qvalues)</code>—a
-            direct implementation of the policy improvement operator from the paper. This theoretical grounding is part of why Gumbel MuZero works well with small simulation budgets.
-        </p>
+                <p>
+                    One important detail that might surprise you: in Gumbel MuZero, the returned <code class="inline-code">action_weights</code> are <em>not</em> computed from visit counts like in AlphaZero. Instead, they're <code class="inline-code">softmax(prior_logits + completed_qvalues)</code>—a
+                    direct implementation of the policy improvement operator from the paper. This theoretical grounding is part of why Gumbel MuZero works well with small simulation budgets.
+                </p>
 
-        <h3>Gumbel MuZero vs Traditional MCTS</h3>
+                <h3>Gumbel MuZero vs Traditional MCTS</h3>
 
-        <p>
-            This distinction matters for understanding what we're actually training on:
-        </p>
 
-        <table>
-            <tr>
-                <th>Aspect</th>
-                <th>Traditional MCTS (AlphaZero)</th>
-                <th>Gumbel MuZero</th>
-            </tr>
-            <tr>
-                <td>Policy target</td>
-                <td><code class="inline-code">n(s,a) / n(s)</code> (visit counts)</td>
-                <td><code class="inline-code">softmax(prior + Q)</code> (policy improvement)</td>
-            </tr>
-            <tr>
-                <td>Root exploration</td>
-                <td>UCT + Dirichlet noise</td>
-                <td>Gumbel-Top-k + Sequential Halving</td>
-            </tr>
-            <tr>
-                <td>Theoretical guarantee</td>
-                <td>Asymptotic (infinite simulations)</td>
-                <td>Finite-sample policy improvement</td>
-            </tr>
-        </table>
+                <table>
+                    <tr>
+                        <th>Aspect</th>
+                        <th>Traditional MCTS (AlphaZero)</th>
+                        <th>Gumbel MuZero</th>
+                    </tr>
+                    <tr>
+                        <td>Policy target</td>
+                        <td><code class="inline-code">n(s,a) / n(s)</code> (visit counts)</td>
+                        <td><code class="inline-code">softmax(prior + Q)</code> (policy improvement)</td>
+                    </tr>
+                    <tr>
+                        <td>Root exploration</td>
+                        <td>UCT + Dirichlet noise</td>
+                        <td>Gumbel-Top-k + Sequential Halving</td>
+                    </tr>
+                    <tr>
+                        <td>Theoretical guarantee</td>
+                        <td>Asymptotic (infinite simulations)</td>
+                        <td>Finite-sample policy improvement</td>
+                    </tr>
+                </table>
 
-        <p>
-            The original <a href="https://arxiv.org/abs/1705.08439" target="_blank">Expert Iteration paper</a> uses visit count proportions as targets—the idea being that MCTS visits better actions more often. Gumbel MuZero instead computes targets by
-            <em>directly applying a policy improvement operator</em>: it adds the completed Q-values to the prior logits and takes a softmax. This provides stronger guarantees when simulation budgets are small relative to the action space.
-        </p>
+                <p>
+                    The original <a href="https://arxiv.org/abs/1705.08439" target="_blank">Expert Iteration paper</a> uses visit count proportions as targets—the idea being that MCTS visits better actions more often. Gumbel MuZero instead computes targets
+                    by
+                    <em>directly applying a policy improvement operator</em>: it adds the completed Q-values to the prior logits and takes a softmax. This provides stronger guarantees when simulation budgets are small relative to the action space.
+                </p>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: The Problem -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: The Problem -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="problem">The Problem: 3D Bin Packing</h2>
+                <h2 id="problem">The Problem: 3D Bin Packing</h2>
 
-        <p>
-            What makes 3D bin packing particularly interesting from a reinforcement learning perspective is that it's a perfect-information, deterministic, single-agent planning task. Once you sample a problem instance (a set of items to pack), the environment dynamics
-            are completely known. You place an item, the container state updates deterministically, and you get a reward proportional to the volume you just filled. This structure turns out to be ideal for tree search methods—something we exploit heavily.
-        </p>
+                <p>
+                    What makes 3D bin packing particularly interesting from a reinforcement learning perspective is that it's a perfect-information, deterministic, single-agent planning task. Once you sample a problem instance (a set of items to pack), the environment dynamics
+                    are completely known. You place an item, the container state updates deterministically, and you get a reward proportional to the volume you just filled. This structure turns out to be ideal for tree search methods, something we exploit
+                    heavily.
+                </p>
 
-        <p>
-            Let's formally specify the MDP we're solving. BinPack is an episodic MDP with deterministic dynamics, a large discrete action space, and rewards that are exactly computable from the environment state:
-        </p>
+                <p>
+                    Let's formally specify the MDP we're solving. BinPack is an episodic MDP with deterministic dynamics, a large discrete action space, and rewards that are exactly computable from the environment state:
+                </p>
 
-        <div class="math-block">
-            \[ \text{State } s_t = (\text{EMS list},\, \text{items remaining},\, \text{placed items},\, \text{container occupancy}) \] \[ \text{Action } a_t = (\text{ems\_id},\, \text{item\_id}) \in \{0..E-1\}\times\{0..I-1\} \] \[ s_{t+1} = f(s_t, a_t)\quad \text{(exact
-            transition from env.step)} \] \[ r_t = \Delta \text{utilization} \in [0,1] \]
-        </div>
+                <div class="math-block">
+                    \[ \text{State } s_t = (\text{EMS list},\, \text{items remaining},\, \text{placed items},\, \text{container occupancy}) \] \[ \text{Action } a_t = (\text{ems\_id},\, \text{item\_id}) \in \{0..E-1\}\times\{0..I-1\} \] \[ s_{t+1} = f(s_t, a_t)\quad \text{(exact
+                    transition from env.step)} \] \[ r_t = \Delta \text{utilization} \in [0,1] \]
+                </div>
 
-        <p>
-            The crucial observation here is that we have access to the exact transition function \(f\). Unlike Atari games where we'd need to learn a world model, or robotics where dynamics are noisy and partially observable, bin packing gives us perfect simulation
-            for free. This means MCTS can roll forward with ground-truth dynamics, and the neural network's job is simply to imitate the search-improved policy. That asymmetry—cheap perfect simulation combined with expensive search—is exactly where search-based
-            policy iteration shines.
-        </p>
+                <p>
+                    The crucial observation here is that we have access to the exact transition function \(f\). Unlike Atari games where we'd need to learn a world model, or robotics where dynamics are noisy and partially observable, bin packing gives us perfect simulation
+                    for free. This means MCTS can roll forward with ground-truth dynamics, and the neural network's job is simply to imitate the search-improved policy. That asymmetry—cheap perfect simulation combined with expensive search—is exactly
+                    where search-based policy iteration shines.
+                </p>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: The Jumanji Environment -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: The Jumanji Environment -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="jumanji">The Jumanji Environment</h2>
+                <h2 id="jumanji">The Jumanji Environment</h2>
 
-        <p>
-            We use InstaDeep's <a href="https://github.com/instadeepai/jumanji" target="_blank">Jumanji</a> library, which provides a JAX-native BinPack environment. The key abstraction that makes this environment tractable is the concept of <strong>Empty Maximal Spaces (EMS)</strong>—rectangular
-            regions inside the container where items can potentially be placed.
-        </p>
+                <p>
+                    We use InstaDeep's <a href="https://github.com/instadeepai/jumanji" target="_blank">Jumanji</a> library, which provides a JAX-native BinPack environment. The key abstraction that makes this environment tractable is the concept of <strong>Empty Maximal Spaces (EMS)</strong>—rectangular
+                    regions inside the container where items can potentially be placed.
+                </p>
 
-        <p>
-            At each step, the agent makes a joint decision: which EMS to place an item in (from up to 40 candidates), and which item to place (from up to 20 items). This gives a joint action space of 40 × 20 = 800 discrete actions. The environment uses dense rewards,
-            meaning each placement adds the item's volume (normalized by container volume) to the cumulative return. A perfect packing that uses all available space yields a return of 1.0.
-        </p>
+                <p>
+                    At each step, the agent makes a joint decision: which EMS to place an item in (from up to 40 candidates), and which item to place (from up to 20 items). This gives a joint action space of 40 × 20 = 800 discrete actions. The environment uses dense rewards,
+                    meaning each placement adds the item's volume (normalized by container volume) to the cumulative return. A perfect packing that uses all available space yields a return of 1.0.
+                </p>
 
-        <pre><code><span class="comment"># Environment setup</span>
+                <pre><code><span class="comment"># Environment setup</span>
 <span class="keyword">import</span> jumanji
 
 env = jumanji.make(<span class="string">"BinPack-v2"</span>)
@@ -1054,18 +1052,18 @@ num_actions = obs_num_ems * max_num_items  <span class="comment"># 800 total</sp
     item_id = action % max_num_items
     <span class="keyword">return</span> jnp.stack([ems_id, item_id], axis=-<span class="number">1</span>)</code></pre>
 
-        <p>
-            The environment's observation structure is designed to be "planning-friendly"—rather than giving raw pixels or low-level state, it provides two sets of tokens (EMS and items) plus boolean masks defining what's valid. This aligns nicely with transformer-style
-            encoders and with our flattened (E×I) action head. Each EMS is represented by its 6D bounding box coordinates (x1, x2, y1, y2, z1, z2), and each item by its three dimensions (x_len, y_len, z_len). The critical piece is the
-            <code class="inline-code">action_mask</code>: a boolean matrix where entry (e, i) is True if item i can legally be placed in EMS e.
-        </p>
+                <p>
+                    The environment's observation structure is designed to be "planning-friendly"—rather than giving raw pixels or low-level state, it provides two sets of tokens (EMS and items) plus boolean masks defining what's valid. This aligns nicely with transformer-style
+                    encoders and with our flattened (E×I) action head. Each EMS is represented by its 6D bounding box coordinates (x1, x2, y1, y2, z1, z2), and each item by its three dimensions (x_len, y_len, z_len). The critical piece is the
+                    <code class="inline-code">action_mask</code>: a boolean matrix where entry (e, i) is True if item i can legally be placed in EMS e.
+                </p>
 
-        <p>
-            How does the environment compute this joint action mask? For each EMS and each item, it tests whether the item fits in that EMS and whether the item is still available. This is implemented with nested <code class="inline-code">jax.vmap</code>,
-            so the entire mask computation happens in parallel:
-        </p>
+                <p>
+                    How does the environment compute this joint action mask? For each EMS and each item, it tests whether the item fits in that EMS and whether the item is still available. This is implemented with nested <code class="inline-code">jax.vmap</code>,
+                    so the entire mask computation happens in parallel:
+                </p>
 
-        <pre><code><span class="comment"># From jumanji/environments/packing/bin_pack/env.py</span>
+                <pre><code><span class="comment"># From jumanji/environments/packing/bin_pack/env.py</span>
 <span class="keyword">def</span> <span class="function">is_action_allowed</span>(ems, ems_mask, item, item_mask, item_placed):
     item_fits_in_ems = item_fits_in_item(item, item_from_space(ems))
     <span class="keyword">return</span> ~item_placed & item_mask & ems_mask & item_fits_in_ems
@@ -1075,45 +1073,46 @@ action_mask = jax.vmap(
     in_axes=(<span class="number">0</span>, <span class="number">0</span>, <span class="keyword">None</span>, <span class="keyword">None</span>, <span class="keyword">None</span>),
 )(obs_ems, obs_ems_mask, items, items_mask, items_placed)</code></pre>
 
-        <p>
-            One subtle detail: the full environment can track more than 40 EMS internally, but the observation only returns the <code class="inline-code">obs_num_ems</code> largest by volume. This keeps the observation size fixed, turning a variable-structure
-            geometric process into a fixed-shape tensor problem—exactly what we need for efficient JAX/XLA compilation. The environment is also strict about invalid actions: if you choose an action where the item doesn't fit or has already been placed,
-            the episode terminates immediately. This makes action masking a first-class concern, both in PPO and especially in MCTS where we want zero probability mass on invalid moves.
-        </p>
+                <p>
+                    One subtle detail: the full environment can track more than 40 EMS internally, but the observation only returns the <code class="inline-code">obs_num_ems</code> largest by volume. This keeps the observation size fixed, turning a variable-structure
+                    geometric process into a fixed-shape tensor problem—exactly what we need for efficient JAX/XLA compilation. The environment is also strict about invalid actions: if you choose an action where the item doesn't fit or has already been
+                    placed, the episode terminates immediately. This makes action masking a first-class concern, both in PPO and especially in MCTS where we want zero probability mass on invalid moves.
+                </p>
 
-        <p>
-            The EMS representation isn't unique to Jumanji—it's a classic way to represent free space as a non-disjoint set of maximal empty cuboids. If you're interested in the "pre-RL" perspective on this representation, Parreño et al.'s <a href="https://www.uv.es/sestio/TechRep/tr03-07.pdf"
-                target="_blank">technical report</a> on GRASP heuristics and Zhao et al.'s <a href="https://eprints.soton.ac.uk/364226/1/A_20Comparative_20Review_20of_203D_20Container_20Loading_20Algorithms.pdf" target="_blank">comparative review</a> of 3D
-            container loading provide excellent background. The key insight is that EMS makes the problem look like "choose a space + choose an item", which is exactly how our policy and value networks will model it.
-        </p>
+                <p>
+                    The EMS representation is a classic way to represent free space as a non-disjoint set of maximal empty cuboids. If you're interested in the "pre-RL" perspective on this representation, Parreño et al.'s
+                    <a href="https://www.uv.es/sestio/TechRep/tr03-07.pdf" target="_blank">technical report</a> on GRASP heuristics and Zhao et al.'s <a href="https://eprints.soton.ac.uk/364226/1/A_20Comparative_20Review_20of_203D_20Container_20Loading_20Algorithms.pdf"
+                        target="_blank">comparative review</a> of 3D container loading provide excellent background. The key idea is that EMS makes the problem look like "choose a space + choose an item", which is exactly how our policy and value networks
+                    will model it.
+                </p>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: JAX Parallelism -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: JAX Parallelism -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="jax">JAX Parallelism</h2>
+                <h2 id="jax">JAX Parallelism</h2>
 
-        <p>
-            The historical challenge with search-based policy iteration is computational cost. Running 32 MCTS simulations per action adds significant overhead compared to a single network forward pass. But JAX's parallelization primitives change the calculus dramatically.
-        </p>
+                <p>
+                    The historical challenge with search-based policy iteration is computational cost. Running 32 MCTS simulations per action adds significant overhead compared to a single network forward pass. But JAX's parallelization primitives change the calculus dramatically.
+                </p>
 
-        <p>
-            The key primitives are <code class="inline-code">jax.vmap</code> for vectorizing over the batch dimension and <code class="inline-code">jax.pmap</code> for distributing across devices. With <code class="inline-code">vmap</code>, a single line
-            of code turns a function that processes one environment into a function that processes thousands in parallel:
-        </p>
+                <p>
+                    The key primitives are <code class="inline-code">jax.vmap</code> for vectorizing over the batch dimension and <code class="inline-code">jax.pmap</code> for distributing across devices. With <code class="inline-code">vmap</code>, a
+                    single line of code turns a function that processes one environment into a function that processes thousands in parallel:
+                </p>
 
-        <pre><code><span class="comment"># Without vmap: process episodes one at a time</span>
+                <pre><code><span class="comment"># Without vmap: process episodes one at a time</span>
 <span class="keyword">for</span> i <span class="keyword">in</span> range(batch_size):
     state, timestep = env.step(states[i], actions[i])
 
 <span class="comment"># With vmap: all episodes processed in parallel</span>
 state, timestep = jax.vmap(env.step)(states, actions)</code></pre>
 
-        <p>
-            The <code class="inline-code">pmap</code> primitive replicates computation across all available GPUs or TPUs. Each device processes a shard of the batch independently, and gradients are synchronized using <code class="inline-code">jax.lax.pmean</code>:
-        </p>
+                <p>
+                    The <code class="inline-code">pmap</code> primitive replicates computation across all available GPUs or TPUs. Each device processes a shard of the batch independently, and gradients are synchronized using <code class="inline-code">jax.lax.pmean</code>:
+                </p>
 
-        <pre><code><span class="decorator">@partial</span>(jax.pmap, axis_name=<span class="string">"devices"</span>)
+                <pre><code><span class="decorator">@partial</span>(jax.pmap, axis_name=<span class="string">"devices"</span>)
 <span class="keyword">def</span> <span class="function">train_step</span>(model, opt_state, batch):
     <span class="comment"># Compute gradients on this device's shard</span>
     grads = jax.grad(loss_fn)(model, batch)
@@ -1126,27 +1125,27 @@ state, timestep = jax.vmap(env.step)(states, actions)</code></pre>
     model = optax.apply_updates(model, updates)
     <span class="keyword">return</span> model, opt_state</code></pre>
 
-        <p>
-            Together, vmap and pmap give us massive throughput. On 4 GPUs with batch size 1024, we process roughly 20,000 MCTS-guided decisions per second—competitive with PPO's sample efficiency despite running 32 simulations per decision. The JAX documentation
-            on <a href="https://jax.readthedocs.io/en/latest/jax-101/06-parallelism.html" target="_blank">parallelism</a> provides an excellent introduction to these concepts.
-        </p>
+                <p>
+                    Together, vmap and pmap give us massive throughput. On 4 GPUs with batch size 1024, we process roughly 20,000 MCTS-guided decisions per second—competitive with PPO's sample efficiency despite running 32 simulations per decision. The JAX documentation
+                    on <a href="https://jax.readthedocs.io/en/latest/jax-101/06-parallelism.html" target="_blank">parallelism</a> provides an excellent introduction to these concepts.
+                </p>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: Neural Network Architecture -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: Neural Network Architecture -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="architecture">Neural Network Architecture</h2>
+                <h2 id="architecture">Neural Network Architecture</h2>
 
-        <p>
-            We adapt Jumanji's <a href="https://github.com/instadeepai/jumanji/blob/main/jumanji/training/networks/bin_pack/actor_critic.py" target="_blank">A2C architecture</a> for our policy-value network. The key insight is using <strong>cross-attention</strong>            between EMS tokens and item tokens. This lets the network reason about which items fit in which spaces, with the action mask gating the attention to only consider valid placement combinations.
-        </p>
+                <p>
+                    We adapt Jumanji's <a href="https://github.com/instadeepai/jumanji/blob/main/jumanji/training/networks/bin_pack/actor_critic.py" target="_blank">A2C architecture</a> for our policy-value network. The key idea is using <strong>cross-attention</strong>                    between EMS tokens and item tokens. This lets the network reason about which items fit in which spaces, with the action mask gating the attention to only consider valid placement combinations.
+                </p>
 
-        <p>
-            The architecture processes EMS and item tokens through alternating layers of self-attention (within each token type) and cross-attention (between types). After encoding, the policy head computes logits via a bilinear form—<code class="inline-code">logits[e,i] = ems_h[e] · items_h[i]</code>—which
-            naturally produces the (E × I) shaped output we need. The value head pools the embeddings and predicts expected utilization in [0, 1].
-        </p>
+                <p>
+                    The architecture processes EMS and item tokens through alternating layers of self-attention (within each token type) and cross-attention (between types). After encoding, the policy head computes logits via a bilinear form—<code class="inline-code">logits[e,i] = ems_h[e] · items_h[i]</code>—which
+                    naturally produces the (E × I) shaped output we need. The value head pools the embeddings and predicts expected utilization in [0, 1].
+                </p>
 
-        <pre><code><span class="comment"># Architecture overview</span>
+                <pre><code><span class="comment"># Architecture overview</span>
 <span class="comment">#</span>
 <span class="comment">#   ┌─────────────┐     ┌─────────────┐</span>
 <span class="comment">#   │  EMS tokens │     │ Item tokens │</span>
@@ -1161,7 +1160,7 @@ state, timestep = jax.vmap(env.step)(states, actions)</code></pre>
 <span class="comment">#          └────────┬──────────┘</span>
 <span class="comment">#                   ▼</span>
 <span class="comment">#          ┌───────────────┐</span>
-<span class="comment">#          │ Cross-Attn    │  ← EMS ↔ Items interaction</span>
+<span class="comment">#          │ Cross-Attn    │  <- EMS ↔ Items interaction</span>
 <span class="comment">#          │ (bidirectional)│    (gated by action_mask)</span>
 <span class="comment">#          └───────┬───────┘</span>
 <span class="comment">#                  │</span>
@@ -1172,12 +1171,12 @@ state, timestep = jax.vmap(env.step)(states, actions)</code></pre>
 <span class="comment">#   │ (E×I logits)│  │ (scalar)    │</span>
 <span class="comment">#   └─────────────┘  └─────────────┘</span></code></pre>
 
-        <p>
-            We use <a href="https://dm-haiku.readthedocs.io/" target="_blank">Haiku</a> to build the network. Haiku's <code class="inline-code">hk.transform_with_state</code> pattern cleanly separates the stateful module definition from the pure functional
-            interface that JAX requires:
-        </p>
+                <p>
+                    We use <a href="https://dm-haiku.readthedocs.io/" target="_blank">Haiku</a> to build the network. Haiku's <code class="inline-code">hk.transform_with_state</code> pattern cleanly separates the stateful module definition from the pure
+                    functional interface that JAX requires:
+                </p>
 
-        <pre><code><span class="keyword">import</span> haiku <span class="keyword">as</span> hk
+                <pre><code><span class="keyword">import</span> haiku <span class="keyword">as</span> hk
 
 <span class="keyword">def</span> <span class="function">forward_fn</span>(observation, is_eval=<span class="keyword">False</span>):
     net = BinPackPolicyValueNet(
@@ -1197,90 +1196,85 @@ params, state = forward.init(rng_key, dummy_obs)
 <span class="comment"># Apply is now a pure function</span>
 (logits, value), new_state = forward.apply(params, state, observation)</code></pre>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: Experiments -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: Experiments -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="experiments">Experiments</h2>
+                <h2 id="experiments">Experiments</h2>
 
-        <p>
-            We trained both search distillation and PPO on BinPack-v2 for 800 iterations across 5 random seeds. To ensure a fair comparison, both methods use the same network architecture, batch sizes, and evaluation protocol. The key hyperparameters are:
-        </p>
+                <p>
+                    We trained both search distillation and PPO on BinPack-v2 for 800 iterations across 5 random seeds. To ensure a fair comparison, both methods use the same network architecture, batch sizes, and evaluation protocol. The key hyperparameters are:
+                </p>
 
-        <table>
-            <tr>
-                <th>Hyperparameter</th>
-                <th>Search Distillation</th>
-                <th>PPO</th>
-            </tr>
-            <tr>
-                <td>Rollout batch size</td>
-                <td>1024</td>
-                <td>1024</td>
-            </tr>
-            <tr>
-                <td>Training batch size</td>
-                <td>4096</td>
-                <td>4096</td>
-            </tr>
-            <tr>
-                <td>MCTS simulations</td>
-                <td>32</td>
-                <td>—</td>
-            </tr>
-            <tr>
-                <td>PPO epochs per iteration</td>
-                <td>—</td>
-                <td>4</td>
-            </tr>
-            <tr>
-                <td>Learning rate</td>
-                <td>1e-3</td>
-                <td>3e-4</td>
-            </tr>
-            <tr>
-                <td>Transformer layers</td>
-                <td>4</td>
-                <td>4</td>
-            </tr>
-        </table>
+                <table>
+                    <tr>
+                        <th>Hyperparameter</th>
+                        <th>Search Distillation</th>
+                        <th>PPO</th>
+                    </tr>
+                    <tr>
+                        <td>Rollout batch size</td>
+                        <td>1024</td>
+                        <td>1024</td>
+                    </tr>
+                    <tr>
+                        <td>Training batch size</td>
+                        <td>4096</td>
+                        <td>4096</td>
+                    </tr>
+                    <tr>
+                        <td>MCTS simulations</td>
+                        <td>32</td>
+                        <td>—</td>
+                    </tr>
+                    <tr>
+                        <td>PPO epochs per iteration</td>
+                        <td>—</td>
+                        <td>4</td>
+                    </tr>
+                    <tr>
+                        <td>Learning rate</td>
+                        <td>1e-3</td>
+                        <td>3e-4</td>
+                    </tr>
+                    <tr>
+                        <td>Transformer layers</td>
+                        <td>4</td>
+                        <td>4</td>
+                    </tr>
+                </table>
 
-        <figure>
-            <img src="ppo_vs_distill.gif" alt="PPO vs Search Distillation learning curves">
-            <figcaption>
-                <strong>Figure 1.</strong> Learning curves comparing search distillation (light blue) vs PPO (dark blue) on BinPack-v2. Shaded regions show ±1 standard error across 5 seeds. Search distillation converges to 96% volume utilization while
-                PPO plateaus around 90%.
-            </figcaption>
-        </figure>
+                <figure>
+                    <img src="ppo_vs_distill.gif" alt="PPO vs Search Distillation learning curves">
+                    <figcaption>
+                        <strong>Figure 1.</strong> Learning curves comparing search distillation (light blue) vs PPO (dark blue) on BinPack-v2. Shaded regions show ±1 standard error across 5 seeds. Search distillation converges to 96% volume utilization
+                        while PPO plateaus around 90%.
+                    </figcaption>
+                </figure>
 
-        <p>
-            The results are clear: search distillation achieves 96% volume utilization compared to PPO's 90%, a 6 percentage point improvement that translates to significantly better packing efficiency in practice. Despite running 32 MCTS simulations per action,
-            JAX parallelism keeps training time competitive—both methods reach convergence in roughly the same wall-clock time.
-        </p>
+                <p>
+                    The results are clear: search distillation achieves 96% volume utilization compared to PPO's 90%, a 6 percentage point improvement that translates to better packing efficiency in practice. Despite running 32 MCTS simulations per action, JAX parallelism
+                    keeps training time competitive—both methods reach convergence in roughly the same wall-clock time.
+                </p>
 
-        <p>
-            The learning curves also show that search distillation is more stable. PPO exhibits the characteristic variance of policy gradient methods, with performance fluctuating throughout training. Search distillation's learning curve is smoother, reflecting
-            the richer supervision signal from the search action distributions.
-        </p>
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: Implementation Details -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: Implementation Details -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <h2 id="implementation">Implementation Details</h2>
 
-        <h2 id="implementation">Implementation Details</h2>
+                <p>
+                    A few implementation details are worth highlighting, as they address common pitfalls when working with JAX and MCTS.
+                </p>
 
-        <p>
-            A few implementation details are worth highlighting, as they address common pitfalls when working with JAX and MCTS.
-        </p>
+                <h3>Using jax.lax.scan for Efficient Loops</h3>
 
-        <h3>Using jax.lax.scan for Efficient Loops</h3>
+                <p>
+                    Python loops inside JIT-compiled functions are unrolled at compile time, causing slow compilation and memory issues for long episodes. The solution is <code class="inline-code">jax.lax.scan</code>, which compiles the loop body once
+                    and executes it repeatedly:
+                </p>
 
-        <p>
-            Python loops inside JIT-compiled functions are unrolled at compile time, causing slow compilation and memory issues for long episodes. The solution is <code class="inline-code">jax.lax.scan</code>, which compiles the loop body once and executes
-            it repeatedly:
-        </p>
-
-        <pre><code><span class="comment"># Inefficient: Python loop gets unrolled</span>
+                <pre><code><span class="comment"># Inefficient: Python loop gets unrolled</span>
 <span class="keyword">def</span> <span class="function">rollout_bad</span>(state, keys):
     trajectory = []
     <span class="keyword">for</span> key <span class="keyword">in</span> keys:
@@ -1298,98 +1292,97 @@ params, state = forward.init(rng_key, dummy_obs)
     final_state, trajectory = jax.lax.scan(step_fn, state, keys)
     <span class="keyword">return</span> trajectory</code></pre>
 
-        <h3>Action Masking Without NaNs</h3>
+                <h3>Action Masking Without NaNs</h3>
 
-        <p>
-            Invalid actions must be masked before computing the softmax for action selection. A common mistake is using <code class="inline-code">-inf</code> for invalid logits, which causes NaN when all actions are invalid (as can happen at episode termination).
-            The solution is to use a large but finite negative value:
-        </p>
+                <p>
+                    Invalid actions must be masked before computing the softmax for action selection. A common mistake is using <code class="inline-code">-inf</code> for invalid logits, which causes NaN when all actions are invalid (as can happen at episode
+                    termination). The solution is to use a large but finite negative value:
+                </p>
 
-        <pre><code><span class="keyword">def</span> <span class="function">apply_action_mask</span>(logits, valid_mask):
+                <pre><code><span class="keyword">def</span> <span class="function">apply_action_mask</span>(logits, valid_mask):
     <span class="string">"""Set invalid action logits to a large negative value."""</span>
     <span class="comment"># Center for numerical stability</span>
     logits = logits - jnp.max(logits, axis=-<span class="number">1</span>, keepdims=<span class="keyword">True</span>)
     <span class="comment"># Use finite minimum (not -inf) to avoid NaN</span>
     <span class="keyword">return</span> jnp.where(valid_mask, logits, jnp.finfo(logits.dtype).min)</code></pre>
 
-        <p>
-            The mctx library uses the same approach for the same reason—at the end of an episode, all actions can become invalid, and the code needs to handle this gracefully.
-        </p>
+                <p>
+                    The mctx library uses the same approach for the same reason. At the end of an episode, all actions can become invalid, and the code needs to handle this gracefully.
+                </p>
 
-        <h3>When to Use Search Distillation</h3>
+                <h3>When to Use Search Distillation</h3>
 
-        <p>
-            Search-based policy iteration is particularly well-suited to problems where you have exact dynamics (so MCTS can simulate accurately), episodes are relatively short (so MCTS overhead doesn't compound excessively), actions have complex dependencies that
-            gradient signals might miss, and you have parallel compute to amortize the cost of search. Bin packing hits all four criteria.
-        </p>
+                <p>
+                    Search-based policy iteration is particularly well-suited to problems where you have exact dynamics (so MCTS can simulate accurately), episodes are relatively short (so MCTS overhead doesn't compound excessively), actions have complex dependencies that
+                    gradient signals might miss, and you have parallel compute to amortize the cost of search. Bin packing hits all four criteria.
+                </p>
 
-        <p>
-            PPO remains preferable when dynamics must be learned rather than simulated, horizons are very long (hundreds of steps), action spaces are simple with clear reward gradients, or when you need the simplicity of a model-free approach.
-        </p>
+                <p>
+                    PPO remains preferable when dynamics must be learned rather than simulated, horizons are very long (hundreds of steps), action spaces are simple with clear reward gradients, or when you need the simplicity of a model-free approach.
+                </p>
 
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
-        <!-- SECTION: References -->
-        <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
+                <!-- SECTION: References -->
+                <!-- ═══════════════════════════════════════════════════════════════════ -->
 
-        <h2 id="refs">References</h2>
+                <h2 id="refs">References</h2>
 
-        <h3>Code</h3>
+                <h3>Code</h3>
 
-        <p>
-            The complete implementation is available on <a href="https://github.com/Aneeshers/policy_search_distillation" target="_blank">GitHub</a>. Key dependencies include <a href="https://github.com/google-deepmind/mctx" target="_blank">mctx</a> for
-            MCTS,
-            <a href="https://github.com/instadeepai/jumanji" target="_blank">Jumanji</a> for the BinPack environment, <a href="https://dm-haiku.readthedocs.io/" target="_blank">Haiku</a> for neural networks, and <a href="https://optax.readthedocs.io/"
-                target="_blank">Optax</a> for optimization. The <a href="https://github.com/sotetsuk/pgx/tree/main/examples/alphazero" target="_blank">PGX AlphaZero</a> example was a helpful reference for JAX-native AlphaZero patterns.
-        </p>
+                <p>
+                    The complete implementation is available on <a href="https://github.com/Aneeshers/policy_search_distillation" target="_blank">GitHub</a>. Key dependencies include <a href="https://github.com/google-deepmind/mctx" target="_blank">mctx</a>                    for MCTS,
+                    <a href="https://github.com/instadeepai/jumanji" target="_blank">Jumanji</a> for the BinPack environment, <a href="https://dm-haiku.readthedocs.io/" target="_blank">Haiku</a> for neural networks, and <a href="https://optax.readthedocs.io/"
+                        target="_blank">Optax</a> for optimization. The <a href="https://github.com/sotetsuk/pgx/tree/main/examples/alphazero" target="_blank">PGX AlphaZero</a> example was a helpful reference for JAX-native AlphaZero patterns.
+                </p>
 
-        <h3>Papers</h3>
+                <h3>Papers</h3>
 
-        <ol class="references">
-            <li>
-                Anthony et al., <a href="https://arxiv.org/abs/1705.08439" target="_blank">"Thinking Fast and Slow with Deep Learning and Tree Search"</a>, NeurIPS 2017. The original Expert Iteration paper—closely related to our approach.
-            </li>
-            <li>
-                Danihelka et al., <a href="https://openreview.net/forum?id=bERaNdoegnO" target="_blank">"Policy Improvement by Planning with Gumbel"</a>, ICLR 2022. The theoretical foundation for Gumbel MuZero and our policy improvement operator.
-            </li>
-            <li>
-                Grill et al., <a href="https://arxiv.org/abs/2007.12509" target="_blank">"Monte-Carlo Tree Search as Regularized Policy Optimization"</a>, ICML 2020. Interprets MCTS as approximately solving a regularized policy optimization problem.
-            </li>
-            <li>
-                Silver et al., <a href="https://www.nature.com/articles/nature24270" target="_blank">"Mastering the game of Go without human knowledge"</a>, Nature 2017. The AlphaZero paper.
-            </li>
-            <li>
-                Schrittwieser et al., <a href="https://arxiv.org/abs/1911.08265" target="_blank">"Mastering Atari, Go, Chess and Shogi by Planning with a Learned Model"</a>, Nature 2020. The MuZero paper.
-            </li>
-            <li>
-                Schulman et al., <a href="https://arxiv.org/abs/1707.06347" target="_blank">"Proximal Policy Optimization Algorithms"</a>, arXiv 2017. The PPO paper.
-            </li>
-            <li>
-                Bonnet et al., <a href="https://arxiv.org/abs/2306.09884" target="_blank">"Jumanji: a Diverse Suite of Scalable Reinforcement Learning Environments in JAX"</a>, 2023. The Jumanji environment suite including BinPack.
-            </li>
-            <li>
-                Karnin, Koren, Somekh, <a href="https://proceedings.mlr.press/v28/karnin13.pdf" target="_blank">"Almost Optimal Exploration in Multi-Armed Bandits"</a>, ICML 2013. The Sequential Halving algorithm used in Gumbel MuZero.
-            </li>
-        </ol>
+                <ol class="references">
+                    <li>
+                        Anthony et al., <a href="https://arxiv.org/abs/1705.08439" target="_blank">"Thinking Fast and Slow with Deep Learning and Tree Search"</a>, NeurIPS 2017. The original Expert Iteration paper—closely related to our approach.
+                    </li>
+                    <li>
+                        Danihelka et al., <a href="https://openreview.net/forum?id=bERaNdoegnO" target="_blank">"Policy Improvement by Planning with Gumbel"</a>, ICLR 2022. The theoretical foundation for Gumbel MuZero and our policy improvement operator.
+                    </li>
+                    <li>
+                        Grill et al., <a href="https://arxiv.org/abs/2007.12509" target="_blank">"Monte-Carlo Tree Search as Regularized Policy Optimization"</a>, ICML 2020. Interprets MCTS as approximately solving a regularized policy optimization problem.
+                    </li>
+                    <li>
+                        Silver et al., <a href="https://www.nature.com/articles/nature24270" target="_blank">"Mastering the game of Go without human knowledge"</a>, Nature 2017. The AlphaZero paper.
+                    </li>
+                    <li>
+                        Schrittwieser et al., <a href="https://arxiv.org/abs/1911.08265" target="_blank">"Mastering Atari, Go, Chess and Shogi by Planning with a Learned Model"</a>, Nature 2020. The MuZero paper.
+                    </li>
+                    <li>
+                        Schulman et al., <a href="https://arxiv.org/abs/1707.06347" target="_blank">"Proximal Policy Optimization Algorithms"</a>, arXiv 2017. The PPO paper.
+                    </li>
+                    <li>
+                        Bonnet et al., <a href="https://arxiv.org/abs/2306.09884" target="_blank">"Jumanji: a Diverse Suite of Scalable Reinforcement Learning Environments in JAX"</a>, 2023. The Jumanji environment suite including BinPack.
+                    </li>
+                    <li>
+                        Karnin, Koren, Somekh, <a href="https://proceedings.mlr.press/v28/karnin13.pdf" target="_blank">"Almost Optimal Exploration in Multi-Armed Bandits"</a>, ICML 2013. The Sequential Halving algorithm used in Gumbel MuZero.
+                    </li>
+                </ol>
 
-        <h2>Citation</h2>
+                <h2>Citation</h2>
 
-        <pre><code>@misc{muppidi2026searchdistill,
+                <pre><code>@misc{muppidi2026searchdistill,
   title={Policy Iteration via Search Distillation for 3D Bin Packing},
   author={Muppidi, Aneesh},
   year={2026},
   url={https://github.com/Aneeshers/policy_search_distillation}
 }</code></pre>
 
-        <footer>
-            <p>
-                <a href="https://aneeshers.github.io"><strong>Aneesh Muppidi</strong></a><br> February 2026
-            </p>
-            <p style="margin-top: 16px;">
-                <a href="https://github.com/Aneeshers/policy_search_distillation">GitHub</a> ·
-                <a href="https://twitter.com/aneeshers">Twitter</a>
-            </p>
-        </footer>
-    </div>
+                <footer>
+                    <p>
+                        <a href="https://aneeshers.github.io"><strong>Aneesh Muppidi</strong></a><br> February 2026
+                    </p>
+                    <p style="margin-top: 16px;">
+                        <a href="https://github.com/Aneeshers/policy_search_distillation">GitHub</a> ·
+                        <a href="https://twitter.com/aneeshers">Twitter</a>
+                    </p>
+                </footer>
+            </div>
 </body>
 
 </html>
